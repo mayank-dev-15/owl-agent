@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Owl Agent — local AI agent</title>
+<link rel="icon" href='data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><path d="M14 16 L9 3 L23 10 Z" fill="%23f59e0b"/><path d="M50 16 L55 3 L41 10 Z" fill="%23f59e0b"/><path d="M32 8 C47 8 56 20 56 34 C56 48 46 58 32 58 C18 58 8 48 8 34 C8 20 17 8 32 8 Z" fill="%23f59e0b"/><circle cx="25.5" cy="31" r="6.5" fill="%23fff"/><circle cx="38.5" cy="31" r="6.5" fill="%23fff"/><circle cx="26.5" cy="32" r="3" fill="%23111827"/><circle cx="37.5" cy="32" r="3" fill="%23111827"/><path d="M32 37 L28.5 42 H35.5 Z" fill="%23f97316"/></svg>'>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+
+  <aside id="sidebar">
+    <div class="brand">
+      <span id="brand-owl"></span>
+      <div class="name">Owl Agent<small>local · agentic</small></div>
+    </div>
+    <button id="new-chat"><span class="plus">+</span> New chat</button>
+    <nav id="session-list" aria-label="Chat sessions"></nav>
+    <div class="sidebar-footer">
+      <div class="ws-chip" id="ws-chip" title="">🗂 <code id="ws-path">…</code></div>
+      <button id="open-settings">⚙️ Settings <span style="margin-left:auto;color:var(--faint)">⌘,</span></button>
+    </div>
+  </aside>
+
+  <main id="main">
+    <header id="topbar">
+      <button id="menu-btn" class="icon-btn" aria-label="Menu">☰</button>
+      <button id="model-pill" title="Change provider / model">
+        <span class="dot" id="status-dot"></span>
+        <span class="label" id="model-label">loading…</span>
+        <span class="chev">▼</span>
+      </button>
+      <div class="topbar-spacer"></div>
+    </header>
+
+    <div id="chat-scroll">
+      <div id="welcome">
+        <div class="owl-big" id="welcome-owl"></div>
+        <h1>Meet <em>Owl Agent</em></h1>
+        <p>Your private AI agent, running entirely on this machine. It can read &amp; write files, run commands, search code and fetch pages — inside its workspace.</p>
+        <div class="examples">
+          <div class="example-card" data-prompt="Explore this workspace and summarize the project: structure, entry points, and how to run it.">
+            <div class="ex-icon">🔍</div><div class="ex-title">Understand this codebase</div>
+            <div class="ex-sub">Scan the workspace, summarize structure &amp; run instructions</div>
+          </div>
+          <div class="example-card" data-prompt="Find any bugs or code smells in this project and fix the three most important ones. Verify with tests.">
+            <div class="ex-icon">🐞</div><div class="ex-title">Find &amp; fix bugs</div>
+            <div class="ex-sub">Hunt issues, patch them, run the test suite</div>
+          </div>
+          <div class="example-card" data-prompt="Write a Python script `fib.py` that prints the first 30 Fibonacci numbers, then run it and show me the output.">
+            <div class="ex-icon">✨</div><div class="ex-title">Write &amp; run code</div>
+            <div class="ex-sub">Create files, execute them, iterate on results</div>
+          </div>
+          <div class="example-card" data-prompt="Fetch https://example.com and give me a two-sentence summary of the page.">
+            <div class="ex-icon">🌐</div><div class="ex-title">Fetch the web</div>
+            <div class="ex-sub">Pull a page and distill what matters</div>
+          </div>
+        </div>
+        <button class="key-cta" id="welcome-cta">🔑 Connect your AI provider</button>
+      </div>
+      <div id="chat"></div>
+    </div>
+
+    <div id="composer-wrap">
+      <div class="composer-inner">
+        <div id="images-row"></div>
+        <div id="composer">
+          <button id="attach-btn" title="Attach image (vision models)">📎</button>
+          <textarea id="input" rows="1" placeholder="Message Owl Agent…  (Enter to send · Shift+Enter for newline)"></textarea>
+          <button id="send-btn" title="Send">➤</button>
+        </div>
+        <div class="composer-hint">
+          Tools operate inside the workspace only. Configure providers &amp; safety in <a id="hint-settings">Settings</a>.
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<!-- Settings modal -->
+<div id="settings-overlay" class="overlay hidden">
+  <div class="modal" role="dialog" aria-label="Settings">
+    <div class="modal-head"><h2>⚙️ Settings</h2><button class="modal-close" id="settings-close">✕</button></div>
+    <div class="modal-body">
+
+      <div class="section">
+        <h3>Provider &amp; your API key</h3>
+        <p class="sub">Keys are stored only on this machine (<code>~/.owl-agent/config.json</code>) and sent solely to the provider you pick.</p>
+        <div class="provider-grid" id="provider-grid"></div>
+        <div class="field" id="key-field">
+          <label>API key — <a id="key-link" target="_blank" rel="noopener">get one ↗</a></label>
+          <div class="key-line">
+            <input type="password" id="key-input" class="mono" placeholder="Paste your key…" autocomplete="off" spellcheck="false">
+            <button class="btn" id="key-eye" title="Show/hide">👁</button>
+          </div>
+          <div style="display:flex;gap:8px;margin-top:9px;flex-wrap:wrap">
+            <button class="btn" id="test-key-btn">🔎 Test connection</button>
+            <button class="btn primary" id="save-key-btn">💾 Save key</button>
+            <button class="btn danger" id="remove-key-btn">Remove</button>
+          </div>
+          <div class="test-result" id="key-test-result"></div>
+        </div>
+        <div class="field" style="margin-bottom:0">
+          <label>Model</label>
+          <div class="model-line">
+            <input id="model-input" list="model-datalist" placeholder="provider-default" spellcheck="false">
+            <button class="btn" id="fetch-models-btn" title="Load the provider's model list">↻ Fetch</button>
+          </div>
+          <datalist id="model-datalist"></datalist>
+          <div class="hintmodels" id="model-hints"></div>
+        </div>
+      </div>
+
+      <div class="section">
+        <h3>Generation</h3>
+        <div class="field">
+          <label>Temperature</label>
+          <div class="range-row"><input type="range" id="temp-range" min="0" max="2" step="0.1" value="0.7"><span class="val" id="temp-val">0.7</span></div>
+        </div>
+        <div class="grid-2">
+          <div class="num-input"><span class="lbl">Max tokens / response</span><input type="number" id="max-tokens" min="256" max="200000" step="256"></div>
+          <div class="num-input"><span class="lbl">Max agent steps</span><input type="number" id="max-steps" min="1" max="100"></div>
+        </div>
+      </div>
+
+      <div class="section" style="margin-bottom:8px">
+        <h3>Tools &amp; safety</h3>
+        <div class="switch-row">
+          <div><div class="s-label">Shell commands</div><div class="s-sub">Let the agent run bash in the workspace (sandboxed, timeout-guarded)</div></div>
+          <label class="switch"><input type="checkbox" id="allow-shell"><span class="track"></span></label>
+        </div>
+        <div class="switch-row">
+          <div><div class="s-label">Web fetching</div><div class="s-sub">Allow the agent to fetch http(s) pages and APIs</div></div>
+          <label class="switch"><input type="checkbox" id="allow-web"><span class="track"></span></label>
+        </div>
+        <div class="switch-row">
+          <div><div class="s-label">Shell timeout (seconds)</div><div class="s-sub">Hard cap per command, 5–600</div></div>
+          <input type="number" id="shell-timeout" min="5" max="600" style="width:90px;background:var(--panel);border:1px solid var(--border);color:var(--text);border-radius:8px;padding:6px 10px;font:inherit">
+        </div>
+      </div>
+
+      <div class="section">
+        <h3>Workspace</h3>
+        <p class="sub">File &amp; shell tools are confined to: <code id="ws-display" style="font-family:var(--mono)"></code>. Restart with <code style="font-family:var(--mono)">owl-agent ui --workspace /path</code> to change it.</p>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn" id="settings-cancel">Cancel</button>
+      <button class="btn primary" id="settings-save">Save settings</button>
+    </div>
+  </div>
+</div>
+
+<div id="toasts"></div>
+<input type="file" id="file-input" accept="image/png,image/jpeg,image/webp,image/gif" multiple hidden>
+
+<script src="app.js"></script>
+</body>
+</html>
